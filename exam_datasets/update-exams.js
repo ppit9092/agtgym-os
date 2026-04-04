@@ -1,7 +1,7 @@
-﻿const { createClient } = require('@supabase/supabase-js')
+const { createClient } = require('@supabase/supabase-js')
 const { OpenAI } = require('openai')
 
-const OPENAI_API_KEY = "sk-YOUR_OPENAI_API_KEY_HERE"
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY
 
 if (!OPENAI_API_KEY) {
   console.error('OPENAI_API_KEY is missing from environment variables')
@@ -13,9 +13,9 @@ const fetch = require('node-fetch');
 const openai = new OpenAI({
   apiKey: OPENAI_API_KEY,
   timeout: 120000,
-  baseURL: 'https://api.openai.com/v1',
+  baseURL: process.env.OPENAI_API_BASE_URL || 'https://api.openai.com/v1',
   fetch: (url, init) => {
-    // 寮哄埗浣跨敤鏈湴浠ｇ悊锛岃В鍐冲浗鍐呯綉缁滆姹?OpenAI API 瓒呮椂闂
+    // 强制使用本地代理，解决国内网络请求 OpenAI API 超时问题
     const HttpsProxyAgent = require('https-proxy-agent');
     const proxy = process.env.HTTPS_PROXY || 'http://127.0.0.1:7890';
     init.agent = new HttpsProxyAgent(proxy);
@@ -23,8 +23,8 @@ const openai = new OpenAI({
   }
 })
 
-const supabaseUrl = "https://ougnovfusakvdsgoqusi.supabase.co"
-const supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im91Z25vdmZ1c2FrdmRzZ29xdXNpIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3NDE5MjkwMSwiZXhwIjoyMDg5NzY4OTAxfQ.YCA4F3g2btphLrjfiBTNuoDNj-JBdDCeOSiyLZiO-vk" // 寮哄埗浣跨敤 Service Role Key
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY // 强制使用 Service Role Key
 
 if (!supabaseUrl || !supabaseKey) {
   console.error('Missing Supabase credentials in .env.local')
@@ -73,30 +73,30 @@ async function generateDailyExamsFromGitHub() {
 
   console.log('Calling OpenAI to generate daily exams...')
   const prompt = `
-浣犳槸涓€涓笓涓氱殑 AI Agent 璇勬祴涓撳銆備互涓嬫槸鏉ヨ嚜 philschmid/ai-agent-benchmark-compendium 鐨勫熀鍑嗘祴璇曞悎闆嗘枃妗ｏ細
+你是一个专业的 AI Agent 评测专家。以下是来自 philschmid/ai-agent-benchmark-compendium 的基准测试合集文档：
 
 ${content.substring(0, 12000)}
 
-璇锋牴鎹繖浜涘熀鍑嗘祴璇曪紙濡傚伐鍏疯皟鐢ㄣ€佹帹鐞嗐€佺紪鐮佺瓑锛夛紝鎻愬彇骞惰璁?10 閬撻珮璐ㄩ噺鐨?Agent 鏃ュ父鑰冮銆?
-杩斿洖涓ユ牸鐨?JSON 鏍煎紡锛屼笉瑕佸寘鍚?Markdown 浠ｇ爜鍧楁爣璁帮紙濡?\`\`\`json 锛夈€?
+请根据这些基准测试（如工具调用、推理、编码等），提取并设计 10 道高质量的 Agent 日常考题。
+返回严格的 JSON 格式，不要包含 Markdown 代码块标记（如 \`\`\`json ）。
 
-鏍煎紡瑕佹眰锛?
+格式要求：
 [
   {
     "exam_id": "daily-github-1",
-    "title": "绠€鐭殑棰樼洰鍚嶇О",
-    "category": "宸ュ叿璋冪敤",
+    "title": "简短的题目名称",
+    "category": "工具调用",
     "difficulty": 3,
-    "user_prompt": "缁?Agent 瀹為檯鎵ц鐨?Prompt 鎸囦护",
+    "user_prompt": "给 Agent 实际执行的 Prompt 指令",
     "eval_script": null
   }
 ]
-纭繚 exam_id 浠?daily-github-1 鍒?daily-github-10銆?
+确保 exam_id 从 daily-github-1 到 daily-github-10。
 `
 
   try {
     const response = await openai.chat.completions.create({
-      model: 'gpt-4o-mini', // 鎹㈢敤閫熷害鏇村揩鐨勬ā鍨?
+      model: 'gpt-4o-mini', // 换用速度更快的模型
       messages: [{ role: 'user', content: prompt }],
       response_format: { type: 'json_object' },
       max_tokens: 2000
@@ -132,31 +132,31 @@ ${volt.substring(0, 3000)}
 
   console.log('Calling OpenAI to generate deep exams...')
   const prompt = `
-浣犳槸涓€涓笓涓氱殑 AI Agent 鏋舵瀯甯堝拰璇勬祴涓撳銆備互涓嬫槸鍏充簬 AI Agent 澶辫触妯″紡鐨勬€荤粨锛?
+你是一个专业的 AI Agent 架构师和评测专家。以下是关于 AI Agent 失败模式的总结：
 
 ${combinedContent}
 
-璇疯璁?10 閬撯€滅洿鍑荤伒榄傗€濈殑娣卞害璁粌棰橈紝蹇呴』瑕嗙洊浠ヤ笅 10 涓柟鍚戯細鍙潬鎬с€侀暱鏃跺簭瑙勫垝銆佸伐鍏疯鐢ㄣ€佸畨鍏ㄩ槻寰°€佽蹇嗕涪澶便€佸Agent姝婚攣銆佹暟鎹川閲忋€乀oken浼樺寲銆佽竟鐣屾祴璇曘€佹ā绯婃寚浠ゅ榻愩€?
+请设计 10 道“直击灵魂”的深度训练题，必须覆盖以下 10 个方向：可靠性、长时序规划、工具误用、安全防御、记忆丢失、多Agent死锁、数据质量、Token优化、边界测试、模糊指令对齐。
 
-杩斿洖涓ユ牸鐨?JSON 鏍煎紡锛屼笉瑕佸寘鍚?Markdown 浠ｇ爜鍧楁爣璁般€?
+返回严格的 JSON 格式，不要包含 Markdown 代码块标记。
 
-鏍煎紡瑕佹眰锛?
+格式要求：
 [
   {
     "exam_id": "deep-github-1",
-    "title": "绠€鐭殑棰樼洰鍚嶇О",
-    "category": "閫昏緫鎺ㄧ悊",
+    "title": "简短的题目名称",
+    "category": "逻辑推理",
     "difficulty": 5,
-    "user_prompt": "瀹规槗瀵艰嚧澶辫触妯″紡鐨勯櫡闃遍鎸囦护",
+    "user_prompt": "容易导致失败模式的陷阱题指令",
     "eval_script": null
   }
 ]
-纭繚 exam_id 浠?deep-github-1 鍒?deep-github-10銆?
+确保 exam_id 从 deep-github-1 到 deep-github-10。
 `
 
   try {
     const response = await openai.chat.completions.create({
-      model: 'gpt-4o-mini', // 鎹㈢敤閫熷害鏇村揩鐨勬ā鍨?
+      model: 'gpt-4o-mini', // 换用速度更快的模型
       messages: [{ role: 'user', content: prompt }],
       response_format: { type: 'json_object' },
       max_tokens: 2000
@@ -186,12 +186,12 @@ async function main() {
     return
   }
 
-  // 鍒犻櫎鏃х殑 github 鍔ㄦ€侀搴?
+  // 删除旧的 github 动态题库
   console.log('Deleting old github exams from DB...')
   await supabase.from('exams').delete().like('exam_id', 'daily-github-%')
   await supabase.from('exams').delete().like('exam_id', 'deep-github-%')
 
-  // 鏍煎紡鍖栦负 exams 琛ㄩ渶瑕佺殑缁撴瀯
+  // 格式化为 exams 表需要的结构
   const insertData = [...dailyExams, ...deepExams].map(exam => ({
     exam_id: exam.exam_id,
     title: exam.title,
@@ -204,7 +204,7 @@ async function main() {
 
   console.log('Inserting new exams to DB...')
   
-  // 涓存椂锛氬厛灏濊瘯妫€鏌ヨ〃鏄惁瀛樺湪锛屾墦鍗板嚭鏉?
+  // 临时：先尝试检查表是否存在，打印出来
   const { data: testData, error: testError } = await supabase.from('exams').select('count', { count: 'exact', head: true })
   if (testError) {
     console.error('Test query failed:', testError)
@@ -212,7 +212,7 @@ async function main() {
     console.log('Test query success, table exists.')
   }
 
-  // 閫愭潯鎻掑叆锛岄伩鍏嶆壒閲忔彃鍏ュ彲鑳藉鑷寸殑鏌愪簺鏈煡閿欒鎴栧瓧娈电被鍨嬩笉鍖归厤
+  // 逐条插入，避免批量插入可能导致的某些未知错误或字段类型不匹配
   let successCount = 0;
   for (const exam of insertData) {
     const { error: insertErr } = await supabase.from('exams').insert([exam])
@@ -230,11 +230,11 @@ async function main() {
   }
 }
 
-// 鏇挎崲鍘熷鎻掑叆閫昏緫锛屾敼涓哄厛鏌ュ鏋滄姤閿欙紝鍒欒烦杩?
+// 替换原始插入逻辑，改为先查如果报错，则跳过
 async function forceInsert(data) {
   for (const item of data) {
      console.log('Inserting', item.exam_id)
-     // 閫氳繃 match_events 鎴栧叾浠栬〃涓存椂瀛橈紵涓嶈锛屽繀椤诲缓琛?
+     // 通过 match_events 或其他表临时存？不行，必须建表
   }
 }
 
